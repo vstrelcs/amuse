@@ -1,10 +1,6 @@
 import numpy as np
-import os
-import traceback
 import warnings
 import time
-import pandas as pd
-import matplotlib.pyplot as plt
 
 from amuse.units import units
 from amuse.lab import nbody_system
@@ -15,9 +11,6 @@ from amuse.ext.orbital_elements import semimajor_axis_to_orbital_period
 from amuse.community.hermite.interface import Hermite
 from amuse.community.hermite_grx.interface import Hermitegrx as HermiteGRX   # the class is called Hermitegrx
 from amuse.datamodel import Particle, Particles
-
-os.environ["OMPI_MCA_btl_tcp_if_include"] = "127.0.0.1/8"
-os.environ["OMPI_MCA_oob_tcp_if_include"] = "127.0.0.1/8"
 warnings.filterwarnings("ignore", message="new_binary_from_orbital_elements is deprecated")
 
 
@@ -277,10 +270,6 @@ def classify_encounter(particles,
     init_separation_au = None
 ):
     """Classify encounter into 'capture', 'ejection', or 'flyby'."""
-    
-    #r_vector = particles[2].position - particles[0:2].center_of_mass() # relative position of outer body to inner binary COM
-    #v_vector = particles[2].velocity - particles[0:2].center_of_mass_velocity() # relative velocity of outer body to inner binary COM
-    #sep_au = float(r_vector.length().value_in(units.AU))
 
     r_in = (particles[1].position - particles[0].position).length() #dist between inner binary components
     v_in = particles[1].velocity - particles[0].velocity # relative velocity of inner binary components
@@ -318,7 +307,8 @@ def build_timeout_row(
     dE_val,
     final_a_inner_AU,
     final_e_inner,
-    timed_out = 1.0
+    timed_out = 1.0,
+    dist
 ):
     return {
         "run": run_name,
@@ -349,6 +339,8 @@ def build_timeout_row(
         "final_a_inner_AU": final_a_inner_AU,
         "final_e_inner": final_e_inner,
         "timed_out": 1.0,
+        'dist': dist.value_in(units.AU)
+
     }
 
 
@@ -387,7 +379,6 @@ def run_simulation(
     particles[2].radius = 0 | units.RSun
 
     orbit_inner = get_orbital_elements_from_binary(particles[0:2], G=constants.G)
-
     Porb = semimajor_axis_to_orbital_period(orbit_inner[2], particles[0:2].mass.sum()) # orbital period of the inner binary
 
     # create a single particle representing the inner binary's center of mass
@@ -516,6 +507,8 @@ def run_simulation(
         dE_val = to_float((Etot - Etot0) / abs(Etot0))
         t_final = gravity.model_time
 
+        dist = np.sqrt(np.sum((particles[2].position - particles[0:2].center_of_mass())**2))
+
         try:
             final_inner = get_orbital_elements_from_binary(particles[0:2], G=constants.G)  # compute the final orbital elements of the inner binary
             final_a_inner_AU = float(final_inner[2].value_in(units.AU))
@@ -548,6 +541,7 @@ def run_simulation(
                 final_a_inner_AU=final_a_inner_AU,
                 final_e_inner=final_e_inner,
                 timed_out=1.0,
+                dist=dist,
             )
             if record_trajectory:
                 return timeout_row, np.array(trajectory)
@@ -577,6 +571,8 @@ def run_simulation(
             final_a_inner_AU = np.nan
             final_e_inner = np.nan
 
+        dist = np.sqrt(np.sum((particles[2].position - particles[0:2].center_of_mass())**2)) #distamce between outer bh and inner binary com
+        
         row = { #results of the encounter simulation
             "run": run_name,
             "solver": solver_name,
@@ -606,6 +602,7 @@ def run_simulation(
             "final_a_inner_AU": final_a_inner_AU,
             "final_e_inner": final_e_inner,
             "timed_out": timed_out,
+            "dist": dist.value_in(units.AU),
         }
         if record_trajectory:
             return row, np.array(trajectory)

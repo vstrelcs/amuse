@@ -398,7 +398,7 @@ def run_simulation(
     # if the outer orbit's semimajor axis is finite and positive (bound/elliptical), compute its orbital period
     if np.isfinite(a_out_au) and a_out_au > 0.0:
         Porb2 = semimajor_axis_to_orbital_period(orbit_outer[2], particles[0:2].mass.sum() + particles[2].mass)
-        end_time = 10 * Porb2.as_quantity_in(units.yr) # set end time based on the outer orbit's period for bound/elliptical orbit
+        end_time = 25 * Porb2.as_quantity_in(units.yr) # set end time based on the outer orbit's period for bound/elliptical orbit
         t_peri = 0 | units.yr
     else: #hyperbolic or unbound outer orbit: time to reach pericentre + n_inner_orbits_after inner orbits
         t_peri = time_to_pericenter(particles).as_quantity_in(units.yr)
@@ -439,6 +439,7 @@ def run_simulation(
         min_star_bh_AU = np.inf
         inner_unbound = False
         trajectory = []
+        trajectory_times = []
 
         while gravity.model_time < end_time:
             if time.monotonic() - t_start > max_runtime:
@@ -450,6 +451,7 @@ def run_simulation(
             channel_from_gravity.copy()
             if record_trajectory: # record the positions of the particles at each step
                 trajectory.append(particles.position.value_in(units.AU).copy())
+                trajectory_times.append(gravity.model_time.value_in(units.yr))
 
             # star torn apart by either black hole (code's own collision check, plus a check at every step)
             d_star = min((particles[1].position - particles[0].position).length(),
@@ -544,7 +546,7 @@ def run_simulation(
                 dist=dist,
             )
             if record_trajectory:
-                return timeout_row, np.array(trajectory)
+                return timeout_row, np.array(trajectory), np.asarray(trajectory_times)
             return timeout_row
         
         final_e_out_energy, final_ecc_out, final_a_out = outer_orbit_energy_and_ecc(particles, G=constants.G) # compute the final outer orbit energy and eccentricity
@@ -605,7 +607,7 @@ def run_simulation(
             "dist": dist.value_in(units.AU),
         }
         if record_trajectory:
-            return row, np.array(trajectory)
+            return row, np.array(trajectory), np.asarray(trajectory_times)
         return row
     finally:
         gravity.stop()

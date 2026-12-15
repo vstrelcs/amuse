@@ -12,7 +12,7 @@ def initial_conditions():
     mBH1 = 10, 
     mBH2 = 10, 
     mstar = 0.8, 
-    maxruntime = 50, 
+    maxruntime = 200, 
     innersep = 5.0, 
     b_arr = [0.25, 0.5, 1.0, 2.0], 
     v_over_vc_arr = [0.5, 0.9, 1.5, 2.0], 

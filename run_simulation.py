@@ -13,6 +13,8 @@ from amuse.community.hermite_grx.interface import Hermitegrx as HermiteGRX   # t
 from physics import to_float, get_inclinations, critical_velocity, initial_conditions_blackhole_star_system, run_simulation
 from initial_conditions import initial_conditions
 warnings.filterwarnings("ignore", message="new_binary_from_orbital_elements is deprecated")
+os.environ["OMPI_MCA_btl_tcp_if_include"] = "127.0.0.1/8"
+os.environ["OMPI_MCA_oob_tcp_if_include"] = "127.0.0.1/8"
 
 
 # retrieving initial conditions and grids from initial_conditions.py and setting up the run
@@ -44,7 +46,7 @@ for r_cfg in runs: # loop over each run configuration to compute derived quantit
     r_cfg["init_separation_au"] = inner_separation_au * r_cfg["a_star_au"] # compute the initial separation in AU
     print(f'{r_cfg["name"]:24s} v_c = {v_c.value_in(units.kms):5.2f} km/s -> v_inf = {r_cfg["v_inf_kms"]:5.2f} km/s, init_separation = {r_cfg["init_separation_au"]:.0f} AU, b = {r_cfg["b_au"]}')
 
-#8 trials per initial condition: star phase, outer-orbit inclination and approach direction
+#n_trials per initial condition: star phase, outer-orbit inclination and approach direction
 star_trial_phases_deg = np.linspace(0.0, 360.0, n_trials, endpoint=False) | units.deg # generate evenly spaced trial phases for the inner star in degrees
 solvers = [("Hermite", Hermite), ("HermiteGRX", HermiteGRX)]
 min_bound_steps = 5 # minimum number of consecutive steps for which the outer body must be bound to consider it a capture

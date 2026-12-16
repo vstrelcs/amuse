@@ -398,7 +398,7 @@ def run_simulation(
     # if the outer orbit's semimajor axis is finite and positive (bound/elliptical), compute its orbital period
     if np.isfinite(a_out_au) and a_out_au > 0.0:
         Porb2 = semimajor_axis_to_orbital_period(orbit_outer[2], particles[0:2].mass.sum() + particles[2].mass)
-        end_time = 25 * Porb2.as_quantity_in(units.yr) # set end time based on the outer orbit's period for bound/elliptical orbit
+        end_time = 30 * Porb2.as_quantity_in(units.yr) # set end time based on the outer orbit's period for bound/elliptical orbit
         t_peri = 0 | units.yr
     else: #hyperbolic or unbound outer orbit: time to reach pericentre + n_inner_orbits_after inner orbits
         t_peri = time_to_pericenter(particles).as_quantity_in(units.yr)

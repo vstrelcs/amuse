@@ -19,7 +19,7 @@ mass_bh2 = initial_vals[1][0] | units.MSun
 mass_star = initial_vals[2][0] | units.MSun
 total_mass_3 = mass_bh1 + mass_star + mass_bh2
 
-MAX_RUNTIME = 10
+MAX_RUNTIME = initial_vals[3][0]
 n_trials = initial_vals[7]
 
 inner_separation_au = initial_vals[4][0]
@@ -41,6 +41,7 @@ for r_cfg in runs: # loop over each run configuration to compute derived quantit
     
 star_trial_phases_deg = np.linspace(0.0, 360.0, n_trials, endpoint=False) | units.deg # generate evenly spaced trial phases for the inner star in degrees
 solvers = [("Hermite", Hermite), ("HermiteGRX", HermiteGRX)]
+
 
 
 # print an overview of all runs
@@ -91,7 +92,7 @@ print(pd.crosstab([df_encounters.run, df_encounters.solver], df_encounters.outco
 
 
 # print comparison of Hermite vs HermiteGRX on identical initial particles. Fraction of trials with the same outcome is computed.
-paired = df_encounters.pivot_table(index=["run", "int_idx", "trial_idx"], columns="solver", values="outcome", aggfunc="first") # create a pivot table to compare outcomes between solvers for identical initial conditions
+paired = df_valid.pivot_table(index=["run", "int_idx", "trial_idx"], columns="solver", values="outcome", aggfunc="first") # create a pivot table to compare outcomes between solvers for identical initial conditions
 paired["same_outcome"] = paired["Hermite"] == paired["HermiteGRX"] # boolean column indicating if both solvers produced the same outcome for each trial
 
 print("fraction of trials where both codes give the same outcome:")
@@ -105,6 +106,7 @@ print(df_encounters[df_encounters.outcome == "capture"][["run", "solver", "rp_ov
       "a_out_capture_AU", "ecc_out_capture", "t_final_yr"]].to_string(index=False))
 
 
+
 # Plot outcome fractions for different BH2 pericentre distances/proportion of the runs that result in each outcome
 outcome_color = {"avg_capture": "#2a78d6", "avg_ejection": "#eb6834", "avg_flyby": "#1baf7a"}
 solver_style = {"Hermite": dict(ls="-", marker="o", filled=True), "HermiteGRX": dict(ls="--", marker="s", filled=False)}
@@ -116,7 +118,10 @@ for ax, name in zip(axes, run_names):
         for solver_name, _ in solvers:
             s = avg_same_params[(avg_same_params.run == name) & (avg_same_params.solver == solver_name)]
             st = solver_style[solver_name]
-            ax.errorbar(b_list, s[col], yerr=s[col + "_err"], color=color, ls=st["ls"], marker=st["marker"],
+            s = s.sort_values("b_AU")
+            a_in = next(r["a_star_au"] for r in runs if r["name"] == name)
+            x = s["b_AU"] / a_in
+            ax.errorbar(x, s[col], yerr=s[col + "_err"], color=color, ls=st["ls"], marker=st["marker"],
                         ms=6, lw=2, elinewidth=1, capsize=0, mec=color, mfc=color if st["filled"] else "white",
                         label=f'{col.replace("avg_", "")} ({solver_name})') #
     ax.set_xscale("log")
@@ -129,20 +134,75 @@ for ax, name in zip(axes, run_names):
         ax.spines[side].set_visible(False)
 
 axes[0].set_ylabel(f"fraction of {n_trials} trials", fontsize=15)
-axes[2].set_ylabel(f"fraction of {n_trials} trials", fontsize=15)
 axes[0].set_ylim(-0.03, 1.03)
 
 handles, labels = axes[0].get_legend_handles_labels()
-fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=13, bbox_to_anchor=(0.5, 0.015))
+fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=13, bbox_to_anchor=(0.5, -0.015))
 
 fig.tight_layout(rect=[0, 0.12, 1, 1])
 fig.savefig("output/encounter_fractions.pdf", dpi=300, bbox_inches="tight")
 
 
+
+# Plot capture probability as a function of velocity, comparing the two solvers
+b_color = {0.25: "#2a78d6", 0.5: "#eb6834", 1.0: "#1baf7a", 2.0: "#9467bd"}
+
+fig, axes = plt.subplots(1, 2, figsize=(13, 5.5), sharey=True)
+
+for ax, solver_name in zip(axes, ["Hermite", "HermiteGRX"]):
+    for b_ratio, color in b_color.items():
+        x_values = []
+        y_values = []
+        y_errors = []
+
+        for r in runs:
+            name = r["name"]
+            v_ratio = float(name.split("v=")[1].split("vc")[0])
+
+            s = avg_same_params[(avg_same_params.run == name) & (avg_same_params.solver == solver_name)].copy()
+            a_in = r["a_star_au"]
+            s["b_ratio"] = s["b_AU"] / a_in
+            s = s[np.isclose(s["b_ratio"], b_ratio)]
+
+            if len(s) == 0:
+                continue
+
+            x_values.append(v_ratio)
+            y_values.append(s["avg_capture"].iloc[0])
+            y_errors.append(s["avg_capture_err"].iloc[0])
+
+        if len(x_values) > 0:
+            order = np.argsort(x_values)
+            x_values = np.array(x_values)[order]
+            y_values = np.array(y_values)[order]
+            y_errors = np.array(y_errors)[order]
+
+            ax.errorbar(x_values, y_values, yerr=y_errors, color=color, ls="-", marker="o",
+                        ms=9, lw=2.5, elinewidth=1.8, capsize=0, mec=color,
+                        label=f"$b/a_{{in}}={b_ratio:g}$")
+
+    ax.set_title(solver_name, fontsize=16)
+    ax.set_xlabel("$v_\\infty / v_c$", fontsize=15)
+    ax.tick_params(axis="both", labelsize=13)
+    ax.set_ylim(-0.03, 1.03)
+    ax.grid(alpha=0.25, lw=0.8)
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+
+axes[0].set_ylabel(f"capture probability (fraction of {n_trials} trials)", fontsize=14)
+
+handles, labels = axes[0].get_legend_handles_labels()
+fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, fontsize=12, bbox_to_anchor=(0.5, 0.05))
+
+fig.tight_layout(rect=[0, 0.12, 1, 1])
+fig.savefig("output/capture_probability_vs_velocity.pdf", dpi=300, bbox_inches="tight")
+
+
+
 #plotting pdf and gif for hermite
 body_color = {"Black Hole 1": "#2a78d6", "Star": "#eb6834", "Black Hole 2": "#1baf7a"}
 desired_outcomes = ["capture", "flyby", "ejection"]
-desired_run = ["v=0.5vc", "v=1.5vc", "v=0.9vc"]
+desired_run = [f'v={v_over_vc_arr[0]}vc', f'v={v_over_vc_arr[-1]}vc', f'v={v_over_vc_arr[2]}vc']
 max_attempts = 100
 
 #for gif
@@ -341,14 +401,10 @@ plt.close(fig_anim)
 
 
 
-
-
-
-
 #plotting pdf and gif for hermiteGRX
 body_color = {"Black Hole 1": "#2a78d6", "Star": "#eb6834", "Black Hole 2": "#1baf7a"}
 desired_outcomes = ["capture", "flyby", "ejection"]
-desired_run = ["v=0.5vc", "v=1.5vc", "v=0.9vc"]
+desired_run = [f'v={v_over_vc_arr[0]}vc', f'v={v_over_vc_arr[-1]}vc', f'v={v_over_vc_arr[2]}vc']
 max_attempts = 100
 
 #for gif

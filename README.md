@@ -6,10 +6,10 @@ We provide 4 python scripts, the output used for our project (in directory 'proj
 and an empty directory 'output' where the output of your run will be saved.
 
 
-Now, the running sequence:
+Now, the running sequence (run all files in this sequence):
 
 1. The file initial_conditions.py is where you input the initial conditions and parameters you wish to sweep over.
-An example set which should take about x minutes in total to run has been provided for testing purposes,
+An example set which should take about 13 minutes in total to run has been provided for testing purposes,
 and the parameters we used to develop the project are provided in commented lines.
 
 2. physics.py defines all the physics functions used for this project.

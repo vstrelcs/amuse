@@ -203,7 +203,7 @@ fig.savefig("output/capture_probability_vs_velocity.pdf", dpi=300, bbox_inches="
 body_color = {"Black Hole 1": "#2a78d6", "Star": "#eb6834", "Black Hole 2": "#1baf7a"}
 desired_outcomes = ["capture", "flyby", "ejection"]
 desired_run = [f'v={v_over_vc_arr[0]}vc', f'v={v_over_vc_arr[-1]}vc', f'v={v_over_vc_arr[2]}vc']
-max_attempts = 100
+max_attempts = 300
 
 #for gif
 n_frames = 250
@@ -405,7 +405,7 @@ plt.close(fig_anim)
 body_color = {"Black Hole 1": "#2a78d6", "Star": "#eb6834", "Black Hole 2": "#1baf7a"}
 desired_outcomes = ["capture", "flyby", "ejection"]
 desired_run = [f'v={v_over_vc_arr[0]}vc', f'v={v_over_vc_arr[-1]}vc', f'v={v_over_vc_arr[2]}vc']
-max_attempts = 100
+max_attempts = 300
 
 #for gif
 n_frames = 250
